@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>FINANZ CONTROL</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: -apple-system, Arial, sans-serif;
+}
+.container { max-width: 600px; margin: auto; }
+h1 { color: #40D6B0; font-size: 27px; }
+.subtitle { color: #AABBD0; }
+.card {
+  background: #1C2B40;
+  padding: 20px;
+  border-radius: 18px;
+  margin: 15px 0;
+}
+.small { color: #AABBD0; font-size: 13px; }
+.balance { font-size: 34px; color: #40D6B0; font-weight: bold; }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.value { font-size: 23px; font-weight: bold; margin-top: 8px; }
+input, select {
+  width: 100%;
+  padding: 14px;
+  margin: 7px 0 14px;
+  border: 1px solid #43536A;
+  border-radius: 10px;
+  background: #101827;
+  color: white;
+  font-size: 16px;
+}
+button {
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 12px;
+  background: #40D6B0;
+  color: #101827;
+  font-size: 16px;
+  font-weight: bold;
+}
+.transaction {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid #35465C;
+}
+.plus { color: #40D6B0; }
+.minus { color: #FF7885; }
+.delete {
+  width: auto;
+  padding: 5px 10px;
+  margin-left: 8px;
+  background: #35465C;
+  color: white;
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>FINANZ CONTROL</h1>
+<p class="subtitle">Deine persönliche Finanzübersicht</p>
+
+<div class="card">
+<div class="small">AKTUELLER KONTOSTAND</div>
+<div class="balance" id="balance">1.220,00 €</div>
+</div>
+
+<div class="grid">
+<div class="card">
+<div class="small">MONATSEINKOMMEN</div>
+<div class="value plus">3.000 €</div>
+</div>
+<div class="card">
+<div class="small">MONATSAUSGABEN</div>
+<div class="value minus">1.715 €</div>
+</div>
+</div>
+
+<div class="card">
+<div class="small">MONATLICHER ÜBERSCHUSS</div>
+<div class="value plus">+1.285 €</div>
+</div>
+
+<div class="card">
+<h3>Neue Buchung</h3>
+<label for="description">Beschreibung</label>
+<input id="description" placeholder="z. B. Einkauf, Gehalt">
+
+<label for="type">Buchungsart</label>
+<select id="type">
+<option value="plus">+ Einnahme</option>
+<option value="minus">− Ausgabe</option>
+</select>
+
+<label for="amount">Betrag in Euro</label>
+<input id="amount" type="number" min="0.01"
+step="0.01" placeholder="Betrag eingeben">
+
+<button onclick="addTransaction()">Buchung hinzufügen</button>
+</div>
+
+<div class="card">
+<h3>Buchungshistorie</h3>
+<div id="history">Noch keine Buchungen.</div>
+</div>
+</div>
+
+<script>
+const initialBalance = 1220;
+let transactions = JSON.parse(
+localStorage.getItem("financeTransactions") || "[]"
+);
+
+function money(value) {
+return value.toLocaleString("de-DE", {
+minimumFractionDigits: 2,
+maximumFractionDigits: 2
+}) + " €";
+}
+
+function getBalance() {
+return initialBalance + transactions.reduce(
+(sum, item) => sum + item.amount, 0
+);
+}
+
+function save() {
+localStorage.setItem(
+"financeTransactions",
+JSON.stringify(transactions)
+);
+}
+
+function addTransaction() {
+const description = document.getElementById("description").value.trim();
+const amount = Number(document.getElementById("amount").value);
+const type = document.getElementById("type").value;
+
+if (!description || !Number.isFinite(amount) || amount <= 0) {
+alert("Bitte Beschreibung und einen gültigen Betrag eingeben.");
+return;
+}
+
+transactions.unshift({
+id: Date.now(),
+description: description,
+amount: type === "plus" ? amount : -amount,
+date: new Date().toLocaleDateString("de-DE")
+});
+
+save();
+render();
+document.getElementById("description").value = "";
+document.getElementById("amount").value = "";
+}
+
+function deleteTransaction(id) {
+if (!confirm("Diese Buchung wirklich löschen?")) return;
+transactions = transactions.filter(item => item.id !== id);
+save();
+render();
+}
+
+function render() {
+document.getElementById("balance").textContent = money(getBalance());
+const history = document.getElementById("history");
+
+if (transactions.length === 0) {
+history.textContent = "Noch keine Buchungen.";
+return;
+}
+
+history.innerHTML = "";
+
+transactions.forEach(item => {
+const row = document.createElement("div");
+row.className = "transaction";
+
+const details = document.createElement("div");
+const name = document.createElement("strong");
+name.textContent = item.description;
+
+const date = document.createElement("div");
+date.className = "small";
+date.textContent = item.date;
+details.append(name, date);
+
+const right = document.createElement("div");
+right.style.textAlign = "right";
+
+const amount = document.createElement("span");
+amount.className = item.amount >= 0 ? "plus" : "minus";
+amount.textContent = (item.amount >= 0 ? "+" : "") + money(item.amount);
+
+const remove = document.createElement("button");
+remove.className = "delete";
+remove.textContent = "✕";
+remove.setAttribute("aria-label", "Buchung löschen");
+remove.onclick = () => deleteTransaction(item.id);
+
+right.append(amount, remove);
+row.append(details, right);
+history.append(row);
+});
+}
+
+render();
+</script>
+</body>
+</html>
